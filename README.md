@@ -61,7 +61,7 @@ Transform natural language descriptions into beautiful diagrams using AI! This p
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/yourusername/mermaid-editor.git
+   git clone https://github.com/gvrlab/mermaid-editor.git
    cd mermaid-editor
    ```
 
@@ -363,10 +363,10 @@ This project is licensed under the ISC License - see the [LICENSE](LICENSE) file
 
 ## 📞 Support
 
-- 📧 **Email**: [your-email@example.com](mailto:your-email@example.com)
-- 🐛 **Issues**: [GitHub Issues](https://github.com/yourusername/mermaid-editor/issues)
-- 📖 **Documentation**: [Wiki](https://github.com/yourusername/mermaid-editor/wiki)
-- 💬 **Discussions**: [GitHub Discussions](https://github.com/yourusername/mermaid-editor/discussions)
+- 📧 **Email**: [achenani@gmail.com](mailto:achenani@gmail.com)
+- 🐛 **Issues**: [GitHub Issues](https://github.com/gvrlab/mermaid-editor/issues)
+- 📖 **Documentation**: [Wiki](https://github.com/gvrlab/mermaid-editor/wiki)
+- 💬 **Discussions**: [GitHub Discussions](https://github.com/gvrlab/mermaid-editor/discussions)
 
 ---
 
