@@ -329,7 +329,26 @@ class AppState {
     }
 
     loadExampleData() {
-        const exampleText = `When a user wants to register, they first fill out a form with their details. The system validates the information and checks if the email already exists. If it exists, show an error. Otherwise, create the account, send a confirmation email, and redirect to the dashboard.`;
+        const exampleText = `This mermaid diagram represents Figure 16 showing:
+
+Complete circulation loop: From reservoir (700) through pump (800) to nozzles and back via catcher (500)
+Key conditioning components:
+Bubble Trap (1100) with gas vent
+Pulse Damper (1300) for flow stabilization
+Filter (1400) with bypass/differential pressure monitoring
+Dual Flow Meters (1200-1, 1200-2) for each jet
+Flow splitting: Shows how the single flow path splits to feed both nozzles independently
+Control connections: Dashed lines show flow meter signals to Control Unit (400) and control signals back to pump
+Component details: Each box includes the reference numeral and key characteristics (e.g., "5-50 μm" for filter, "Ultrasonic" for flow meters)
+Context elements: Vacuum chamber environment and laser beam interaction point
+The color coding helps distinguish component types:
+
+Blue: Reservoir/tanks
+Orange: Pump
+Purple: Filter
+Green: Flow meters
+Red/Pink: Nozzles and catcher
+Gray: Other components`;
         document.getElementById('description').value = exampleText;
     }
 
