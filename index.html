@@ -138,6 +138,23 @@
                         <button class="btn btn-secondary" id="testDeepSeekBtn">Test Connection</button>
                     </div>
                     
+                    <div class="error-correction-settings">
+                        <div class="form-group">
+                            <label for="maxIterations">Error Correction (AI only)</label>
+                            <select id="maxIterations">
+                                <option value="1">Disabled (1 attempt)</option>
+                                <option value="2">Basic (2 attempts)</option>
+                                <option value="3">Standard (3 attempts)</option>
+                                <option value="5" selected>Recommended (5 attempts)</option>
+                                <option value="7">Advanced (7 attempts)</option>
+                                <option value="10">Maximum (10 attempts)</option>
+                            </select>
+                            <small style="color: #666; font-size: 12px; margin-top: 5px; display: block;">
+                                🔄 Automatically retries and fixes errors when generating diagrams
+                            </small>
+                        </div>
+                    </div>
+                    
                     <div id="statusMessage"></div>
                     <div class="security-actions-global">
                         <button class="btn-small security-btn" onclick="window.app.clearAllApiKeys()" title="Clear all stored API keys">

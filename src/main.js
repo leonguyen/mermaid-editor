@@ -213,8 +213,6 @@ class AppState {
         generateBtn.textContent = 'Generating...';
 
         try {
-            this.showStatus('Processing with AI...', 'loading');
-            
             // Recreate provider with current settings
             await this.createProvider();
             
@@ -222,17 +220,62 @@ class AppState {
                 throw new Error('Failed to create AI provider');
             }
 
-            const mermaidCode = await this.aiProvider.process(description, diagramType);
-            this.currentMermaidCode = mermaidCode;
+            // Use error correction loop for AI providers, fallback to simple process for local
+            let result;
+            if (this.currentProvider === 'local') {
+                // Local provider doesn't need error correction
+                this.showStatus('Processing with local parser...', 'loading');
+                const mermaidCode = await this.aiProvider.process(description, diagramType);
+                result = {
+                    code: mermaidCode,
+                    iterations: 1,
+                    errors: [],
+                    success: true
+                };
+            } else {
+                // Get max iterations from UI
+                const maxIterations = parseInt(document.getElementById('maxIterations').value) || 5;
+                
+                // Use error correction for AI providers
+                result = await this.aiProvider.processWithErrorCorrection(description, diagramType, {
+                    maxIterations: maxIterations,
+                    onProgress: (progress) => {
+                        // Update UI with progress
+                        this.showStatus(progress.message, 
+                            progress.status === 'failed' ? 'error' : 'loading'
+                        );
+                        
+                        // Update button text with iteration info
+                        if (progress.iteration > 1) {
+                            generateBtn.textContent = `Generating... (${progress.iteration}/${progress.maxIterations})`;
+                        }
+                    }
+                });
+            }
 
-            // Display code
-            document.getElementById('codeOutput').textContent = mermaidCode;
-            document.getElementById('codeOutput').style.display = 'block';
+            if (result.success) {
+                this.currentMermaidCode = result.code;
 
-            // Render diagram
-            await this.renderDiagram(mermaidCode);
+                // Display code
+                document.getElementById('codeOutput').textContent = result.code;
+                document.getElementById('codeOutput').style.display = 'block';
 
-            this.showStatus('✅ Diagram generated successfully!', 'success');
+                // Render diagram
+                await this.renderDiagram(result.code);
+
+                // Show success message with iteration info
+                const iterationInfo = result.iterations > 1 ? ` (after ${result.iterations} attempts)` : '';
+                this.showStatus(`✅ Diagram generated successfully${iterationInfo}!`, 'success');
+
+                // Log error correction details if any
+                if (result.errors.length > 0) {
+                    console.log('Error correction details:', result.errors);
+                }
+            } else {
+                // All iterations failed
+                const lastError = result.lastError || 'Unknown error';
+                throw new Error(`Failed to generate valid diagram after ${result.iterations} attempts. Last error: ${lastError}`);
+            }
 
         } catch (error) {
             console.error('Error generating diagram:', error);

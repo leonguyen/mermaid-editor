@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Error Correction Test</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.6.1/mermaid.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .test-result { margin: 10px 0; padding: 10px; border-radius: 5px; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 5px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>Error Correction Loop Test</h1>
+    <div id="results"></div>
+
+    <script type="module">
+        import { BaseProvider } from './src/services/AIProviders/BaseProvider.js';
+
+        // Mock AI Provider for testing
+        class MockAIProvider extends BaseProvider {
+            constructor(failurePattern = [true, true, false]) {
+                super('mock');
+                this.failurePattern = failurePattern; // Array defining which attempts should fail
+                this.currentAttempt = 0;
+            }
+
+            async process(description, diagramType) {
+                this.currentAttempt++;
+                
+                // Simulate processing delay
+                await new Promise(resolve => setTimeout(resolve, 100));
+                
+                const shouldFail = this.failurePattern[this.currentAttempt - 1];
+                
+                if (shouldFail) {
+                    // Return invalid mermaid code
+                    return `invalid mermaid code attempt ${this.currentAttempt}`;
+                } else {
+                    // Return valid mermaid code
+                    return `flowchart TD
+    A[Start] --> B{Decision}
+    B -->|Yes| C[Process]
+    B -->|No| D[End]
+    C --> D`;
+                }
+            }
+
+            async testConnection() {
+                return { success: true, message: "Mock provider connected" };
+            }
+        }
+
+        function addResult(message, type) {
+            const div = document.createElement('div');
+            div.className = `test-result ${type}`;
+            div.innerHTML = message;
+            document.getElementById('results').appendChild(div);
+        }
+
+        async function runTest(description, failurePattern, expectedIterations) {
+            addResult(`<h3>Test: ${description}</h3>`, 'info');
+            
+            const provider = new MockAIProvider(failurePattern);
+            const startTime = Date.now();
+            
+            try {
+                const result = await provider.processWithErrorCorrection(
+                    "Test process description", 
+                    "flowchart",
+                    {
+                        maxIterations: 5,
+                        onProgress: (progress) => {
+                            addResult(`Progress: ${progress.message}`, 'info');
+                        }
+                    }
+                );
+                
+                const duration = Date.now() - startTime;
+                
+                if (result.success) {
+                    addResult(`✅ Success after ${result.iterations} iterations (${duration}ms)`, 'success');
+                    addResult(`<pre>${result.code}</pre>`, 'info');
+                } else {
+                    addResult(`❌ Failed after ${result.iterations} iterations: ${result.lastError}`, 'error');
+                }
+                
+                if (result.errors.length > 0) {
+                    addResult(`<details><summary>Error History (${result.errors.length} errors)</summary><pre>${JSON.stringify(result.errors, null, 2)}</pre></details>`, 'info');
+                }
+                
+                // Validate expected iterations
+                if (result.iterations === expectedIterations) {
+                    addResult(`✅ Correct number of iterations: ${result.iterations}`, 'success');
+                } else {
+                    addResult(`❌ Expected ${expectedIterations} iterations, got ${result.iterations}`, 'error');
+                }
+                
+            } catch (error) {
+                addResult(`❌ Test failed with exception: ${error.message}`, 'error');
+            }
+            
+            addResult('<hr>', 'info');
+        }
+
+        // Initialize mermaid for validation
+        window.mermaid = mermaid;
+        mermaid.initialize({ startOnLoad: false });
+
+        // Run tests
+        async function runAllTests() {
+            addResult('🚀 Starting Error Correction Tests', 'info');
+            
+            // Test 1: Success on first attempt
+            await runTest(
+                "Success on first attempt",
+                [false], // Success immediately
+                1
+            );
+            
+            // Test 2: Fail once, then succeed
+            await runTest(
+                "Fail once, then succeed",
+                [true, false], // Fail first, succeed second
+                2
+            );
+            
+            // Test 3: Fail twice, then succeed
+            await runTest(
+                "Fail twice, then succeed", 
+                [true, true, false], // Fail twice, succeed third
+                3
+            );
+            
+            // Test 4: All attempts fail
+            await runTest(
+                "All attempts fail",
+                [true, true, true, true, true], // All fail
+                5
+            );
+            
+            addResult('🏁 All tests completed', 'success');
+        }
+
+        runAllTests();
+    </script>
+</body>
+</html>
