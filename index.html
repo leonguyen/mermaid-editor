@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Powered Mermaid Diagram Generator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/10.6.1/mermaid.min.js"></script>
+    <link rel="stylesheet" href="/src/styles/main.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>AI-Powered Mermaid Generator</h1>
+            <p>Transform process descriptions into beautiful diagrams using AI</p>
+        </div>
+        
+        <div class="main-content">
+            <div class="input-panel">
+                <div class="ai-settings">
+                    <h3>AI Configuration</h3>
+                    <div class="toggle-group">
+                        <button class="toggle-btn active" data-provider="local">Local Parser</button>
+                        <button class="toggle-btn" data-provider="ollama">Ollama</button>
+                        <button class="toggle-btn" data-provider="openai">OpenAI</button>
+                        <button class="toggle-btn" data-provider="claude">Claude</button>
+                        <button class="toggle-btn" data-provider="deepseek">DeepSeek</button>
+                    </div>
+                    
+                    <div id="ollamaSettings" class="provider-settings" style="display: none;">
+                        <div class="form-group">
+                            <label for="ollamaUrl">Ollama URL</label>
+                            <input type="text" id="ollamaUrl" value="http://localhost:11434" placeholder="http://localhost:11434">
+                        </div>
+                        <div class="form-group">
+                            <label for="ollamaModel">Model</label>
+                            <input type="text" id="ollamaModel" value="llama3.2" placeholder="llama3.2">
+                        </div>
+                        <button class="btn btn-secondary" id="testOllamaBtn">Test Connection</button>
+                    </div>
+                    
+                    <div id="openaiSettings" class="provider-settings" style="display: none;">
+                        <div class="form-group">
+                            <label for="openaiKey">
+                                OpenAI API Key
+                                <button class="security-info-btn" onclick="window.app.toggleSecurityWarning()">🔒 Security Info</button>
+                            </label>
+                            <div class="key-input-container">
+                                <input type="password" id="openaiKey" placeholder="sk-...">
+                                <button type="button" class="key-toggle" onclick="window.app.toggleKeyVisibility('openaiKey')">👁️</button>
+                            </div>
+                            <div class="storage-options">
+                                <label class="storage-toggle">
+                                    <input type="radio" name="openaiStorage" value="session" checked>
+                                    <span>Session only</span>
+                                </label>
+                                <label class="storage-toggle">
+                                    <input type="radio" name="openaiStorage" value="persistent">
+                                    <span>Remember (24h)</span>
+                                </label>
+                            </div>
+                            <div id="openaiKeyStatus" class="key-status"></div>
+                        </div>
+                        <div class="form-group">
+                            <label for="openaiModel">Model</label>
+                            <select id="openaiModel">
+                                <option value="gpt-4">GPT-4</option>
+                                <option value="gpt-3.5-turbo">GPT-3.5 Turbo</option>
+                                <option value="gpt-4-turbo">GPT-4 Turbo</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-secondary" id="testOpenAIBtn">Test Connection</button>
+                    </div>
+                    
+                    <div id="claudeSettings" class="provider-settings" style="display: none;">
+                        <div class="form-group">
+                            <label for="claudeKey">
+                                Claude API Key
+                                <button class="security-info-btn" onclick="window.app.toggleSecurityWarning()">🔒 Security Info</button>
+                            </label>
+                            <div class="key-input-container">
+                                <input type="password" id="claudeKey" placeholder="sk-ant-...">
+                                <button type="button" class="key-toggle" onclick="window.app.toggleKeyVisibility('claudeKey')">👁️</button>
+                            </div>
+                            <div class="storage-options">
+                                <label class="storage-toggle">
+                                    <input type="radio" name="claudeStorage" value="session" checked>
+                                    <span>Session only</span>
+                                </label>
+                                <label class="storage-toggle">
+                                    <input type="radio" name="claudeStorage" value="persistent">
+                                    <span>Remember (24h)</span>
+                                </label>
+                            </div>
+                            <div id="claudeKeyStatus" class="key-status"></div>
+                        </div>
+                        <div class="form-group">
+                            <label for="claudeModel">Model</label>
+                            <select id="claudeModel">
+                                <option value="claude-3-5-sonnet-20241022">Claude 3.5 Sonnet</option>
+                                <option value="claude-3-5-haiku-20241022">Claude 3.5 Haiku</option>
+                                <option value="claude-3-opus-20240229">Claude 3 Opus</option>
+                                <option value="claude-3-sonnet-20240229">Claude 3 Sonnet</option>
+                                <option value="claude-3-haiku-20240307">Claude 3 Haiku</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-secondary" id="testClaudeBtn">Test Connection</button>
+                    </div>
+                    
+                    <div id="deepseekSettings" class="provider-settings" style="display: none;">
+                        <div class="form-group">
+                            <label for="deepseekKey">
+                                DeepSeek API Key
+                                <button class="security-info-btn" onclick="window.app.toggleSecurityWarning()">🔒 Security Info</button>
+                            </label>
+                            <div class="key-input-container">
+                                <input type="password" id="deepseekKey" placeholder="sk-...">
+                                <button type="button" class="key-toggle" onclick="window.app.toggleKeyVisibility('deepseekKey')">👁️</button>
+                            </div>
+                            <div class="storage-options">
+                                <label class="storage-toggle">
+                                    <input type="radio" name="deepseekStorage" value="session" checked>
+                                    <span>Session only</span>
+                                </label>
+                                <label class="storage-toggle">
+                                    <input type="radio" name="deepseekStorage" value="persistent">
+                                    <span>Remember (24h)</span>
+                                </label>
+                            </div>
+                            <div id="deepseekKeyStatus" class="key-status"></div>
+                        </div>
+                        <div class="form-group">
+                            <label for="deepseekModel">Model</label>
+                            <select id="deepseekModel">
+                                <option value="deepseek-chat">DeepSeek Chat</option>
+                                <option value="deepseek-coder">DeepSeek Coder</option>
+                            </select>
+                        </div>
+                        <button class="btn btn-secondary" id="testDeepSeekBtn">Test Connection</button>
+                    </div>
+                    
+                    <div id="statusMessage"></div>
+                    <div class="security-actions-global">
+                        <button class="btn-small security-btn" onclick="window.app.clearAllApiKeys()" title="Clear all stored API keys">
+                            🗑️ Clear All Keys
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="description">Process Description</label>
+                    <textarea 
+                        id="description" 
+                        rows="8" 
+                        placeholder="Describe your process in natural language...
+
+Example:
+When a user wants to register, they first fill out a form with their details. The system validates the information and checks if the email already exists. If it exists, show an error. Otherwise, create the account, send a confirmation email, and redirect to the dashboard."
+                    ></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label for="diagramType">Diagram Type</label>
+                    <select id="diagramType">
+                        <option value="flowchart">Flowchart - Process flows and decision trees</option>
+                        <option value="sequence">Sequence Diagram - Interactions between actors/objects over time</option>
+                        <option value="class">Class Diagram - Object-oriented class relationships</option>
+                        <option value="state">State Diagram - State transitions and behaviors</option>
+                        <option value="er">Entity Relationship Diagram (ERD) - Database relationships</option>
+                        <option value="journey">User Journey - User experience flows</option>
+                        <option value="gantt">Gantt Chart - Project timelines and scheduling</option>
+                        <option value="pie">Pie Chart - Proportional data representation</option>
+                        <option value="quadrant">Quadrant Chart - 2x2 matrix categorization</option>
+                        <option value="requirement">Requirement Diagram - Requirements and relationships</option>
+                        <option value="gitgraph">Gitgraph - Git branching and merging visualization</option>
+                        <option value="c4">C4 Diagram - Software architecture (Context, Container, Component, Code)</option>
+                        <option value="mindmap">Mindmap - Hierarchical concept mapping</option>
+                        <option value="timeline">Timeline - Chronological events</option>
+                        <option value="sankey">Sankey Diagram - Flow quantities between nodes</option>
+                        <option value="xychart">XY Chart - Scatter plots and line charts</option>
+                        <option value="block">Block Diagram - System components and connections</option>
+                    </select>
+                </div>
+                
+                <button class="btn" id="generateBtn">Generate Diagram</button>
+            </div>
+            
+            <div class="output-panel">
+                <div class="output-header">
+                    <div class="output-title">Generated Diagram</div>
+                    <div class="output-actions">
+                        <button class="copy-btn" id="copyBtn">📋 Copy Code</button>
+                        <div class="export-dropdown">
+                            <button class="export-btn" id="exportBtn">📥 Export ▼</button>
+                            <div class="export-menu" id="exportMenu">
+                                <button class="export-option" onclick="window.app.exportDiagram('png')">
+                                    🖼️ Export as PNG
+                                </button>
+                                <button class="export-option" onclick="window.app.exportDiagram('pdf')">
+                                    📄 Export as PDF
+                                </button>
+                                <button class="export-option" onclick="window.app.showExportOptions()">
+                                    ⚙️ Export Options...
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="diagram-container" id="diagramContainer">
+                    <div class="placeholder">Your diagram will appear here</div>
+                </div>
+                
+                <div class="code-output" id="codeOutput" style="display: none;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Security Warning Modal -->
+    <div id="securityWarning"></div>
+
+    <!-- Export Options Modal -->
+    <div id="exportOptionsModal" class="modal" style="display: none;">
+        <div class="modal-content export-modal">
+            <div class="modal-header">
+                <h3>📥 Export Options</h3>
+                <button class="modal-close" onclick="window.app.hideExportOptions()">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="export-format-tabs">
+                    <button class="format-tab active" data-format="png">🖼️ PNG Options</button>
+                    <button class="format-tab" data-format="pdf">📄 PDF Options</button>
+                </div>
+                
+                <!-- PNG Options -->
+                <div id="pngOptions" class="format-options">
+                    <div class="option-group">
+                        <label for="pngScale">Scale (Quality)</label>
+                        <select id="pngScale">
+                            <option value="1">1x (Standard)</option>
+                            <option value="1.5">1.5x (Good)</option>
+                            <option value="2" selected>2x (High Quality)</option>
+                            <option value="3">3x (Very High)</option>
+                            <option value="4">4x (Maximum)</option>
+                        </select>
+                    </div>
+                    <div class="option-group">
+                        <label for="pngBackground">Background Color</label>
+                        <select id="pngBackground">
+                            <option value="#ffffff">White</option>
+                            <option value="#f8f9fa">Light Gray</option>
+                            <option value="#000000">Black</option>
+                            <option value="transparent">Transparent</option>
+                        </select>
+                    </div>
+                    <div class="option-group">
+                        <label for="pngQuality">Image Quality</label>
+                        <select id="pngQuality">
+                            <option value="0.8">Good (80%)</option>
+                            <option value="0.9">Better (90%)</option>
+                            <option value="1.0" selected>Best (100%)</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- PDF Options -->
+                <div id="pdfOptions" class="format-options" style="display: none;">
+                    <div class="option-group">
+                        <label for="pdfFormat">Page Format</label>
+                        <select id="pdfFormat">
+                            <option value="A4" selected>A4</option>
+                            <option value="A3">A3</option>
+                            <option value="Letter">Letter</option>
+                            <option value="Legal">Legal</option>
+                        </select>
+                    </div>
+                    <div class="option-group">
+                        <label for="pdfOrientation">Orientation</label>
+                        <select id="pdfOrientation">
+                            <option value="portrait">Portrait</option>
+                            <option value="landscape" selected>Landscape</option>
+                        </select>
+                    </div>
+                    <div class="option-group">
+                        <label for="pdfMargin">Margin (mm)</label>
+                        <select id="pdfMargin">
+                            <option value="10">10mm (Narrow)</option>
+                            <option value="15">15mm</option>
+                            <option value="20" selected>20mm (Standard)</option>
+                            <option value="25">25mm</option>
+                            <option value="30">30mm (Wide)</option>
+                        </select>
+                    </div>
+                    <div class="option-group">
+                        <label for="pdfBackground">Background Color</label>
+                        <select id="pdfBackground">
+                            <option value="#ffffff" selected>White</option>
+                            <option value="#f8f9fa">Light Gray</option>
+                            <option value="transparent">Transparent</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="window.app.hideExportOptions()">Cancel</button>
+                <button class="btn export-with-options" onclick="window.app.exportWithOptions()">📥 Export</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+</body>
+</html>

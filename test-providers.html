@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test AI Providers</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 20px;
+            background: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            margin: 20px 0;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .result {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 10px;
+            margin: 10px 0;
+            font-family: monospace;
+            white-space: pre-wrap;
+        }
+        .success { border-left: 4px solid #28a745; }
+        .error { border-left: 4px solid #dc3545; }
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+    <h1>AI Providers Test Suite</h1>
+    
+    <div class="test-section">
+        <h2>Local Provider Test</h2>
+        <button onclick="testLocalProvider()">Test Local Provider</button>
+        <div id="localResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>Ollama Provider Test</h2>
+        <button onclick="testOllamaProvider()">Test Ollama Provider</button>
+        <div id="ollamaResult" class="result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>OpenAI Provider Test</h2>
+        <input type="password" id="openaiKey" placeholder="Enter OpenAI API Key (optional)" style="margin: 10px 0; padding: 8px; width: 300px;">
+        <button onclick="testOpenAIProvider()">Test OpenAI Provider</button>
+        <div id="openaiResult" class="result"></div>
+    </div>
+
+    <script type="module">
+        import { AIProviderFactory } from './src/services/AIProviders/AIProviderFactory.js';
+
+        const testDescription = "When a user wants to register, they first fill out a form with their details. The system validates the information and checks if the email already exists. If it exists, show an error. Otherwise, create the account, send a confirmation email, and redirect to the dashboard.";
+
+        window.testLocalProvider = async function() {
+            const result = document.getElementById('localResult');
+            result.textContent = 'Testing Local Provider...\n';
+            result.className = 'result';
+
+            try {
+                const provider = AIProviderFactory.create('local');
+                
+                // Test connection
+                const connectionTest = await provider.testConnection();
+                result.textContent += `Connection Test: ${connectionTest.message}\n\n`;
+                
+                // Test generation
+                const mermaidCode = await provider.process(testDescription, 'flowchart');
+                result.textContent += `Generated Mermaid Code:\n${mermaidCode}\n`;
+                
+                result.className = 'result success';
+                result.textContent += '\n✅ Local Provider test completed successfully!';
+            } catch (error) {
+                result.textContent += `\n❌ Error: ${error.message}`;
+                result.className = 'result error';
+            }
+        };
+
+        window.testOllamaProvider = async function() {
+            const result = document.getElementById('ollamaResult');
+            result.textContent = 'Testing Ollama Provider...\n';
+            result.className = 'result';
+
+            try {
+                const provider = AIProviderFactory.create('ollama', {
+                    url: 'http://localhost:11434',
+                    model: 'llama3.2'
+                });
+                
+                // Test connection
+                const connectionTest = await provider.testConnection();
+                result.textContent += `Connection Test: ${connectionTest.message}\n\n`;
+                
+                if (connectionTest.success) {
+                    // Test generation (only if connection successful)
+                    result.textContent += 'Attempting to generate diagram...\n';
+                    const mermaidCode = await provider.process(testDescription, 'flowchart');
+                    result.textContent += `Generated Mermaid Code:\n${mermaidCode}\n`;
+                    result.className = 'result success';
+                } else {
+                    result.textContent += '\nSkipping diagram generation due to connection failure.';
+                    result.className = 'result error';
+                }
+            } catch (error) {
+                result.textContent += `\n❌ Error: ${error.message}`;
+                result.className = 'result error';
+            }
+        };
+
+        window.testOpenAIProvider = async function() {
+            const result = document.getElementById('openaiResult');
+            const apiKey = document.getElementById('openaiKey').value;
+            
+            result.textContent = 'Testing OpenAI Provider...\n';
+            result.className = 'result';
+
+            try {
+                const provider = AIProviderFactory.create('openai', {
+                    apiKey: apiKey,
+                    model: 'gpt-4'
+                });
+                
+                // Test connection
+                const connectionTest = await provider.testConnection();
+                result.textContent += `Connection Test: ${connectionTest.message}\n\n`;
+                
+                if (connectionTest.success && apiKey) {
+                    // Test generation (only if connection successful and API key provided)
+                    result.textContent += 'Attempting to generate diagram...\n';
+                    const mermaidCode = await provider.process(testDescription, 'flowchart');
+                    result.textContent += `Generated Mermaid Code:\n${mermaidCode}\n`;
+                    result.className = 'result success';
+                } else {
+                    result.textContent += '\nSkipping diagram generation. Provide API key for full test.';
+                    result.className = 'result error';
+                }
+            } catch (error) {
+                result.textContent += `\n❌ Error: ${error.message}`;
+                result.className = 'result error';
+            }
+        };
+
+        // Test factory methods
+        console.log('Available providers:', AIProviderFactory.getAvailableProviders());
+    </script>
+</body>
+</html>

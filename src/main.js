@@ -1,0 +1,540 @@
+// Main application entry point
+import { AIProviderFactory } from './services/AIProviders/AIProviderFactory.js';
+import { DiagramRegistry } from './services/DiagramGenerators/DiagramRegistry.js';
+import { FlowchartGenerator } from './services/DiagramGenerators/FlowchartGenerator.js';
+import { SequenceGenerator } from './services/DiagramGenerators/SequenceGenerator.js';
+import { secureStorage } from './utils/secureStorage.js';
+import { createSecurityWarning } from './components/SecurityWarning.js';
+import { DiagramExporter } from './utils/exportUtils.js';
+
+// Application state
+class AppState {
+    constructor() {
+        this.currentProvider = 'local';
+        this.currentMermaidCode = '';
+        this.aiProvider = null;
+        this.sessionKeys = {}; // Store session-only keys
+        this.exporter = new DiagramExporter();
+        this.currentDiagramType = 'flowchart';
+        this.init();
+    }
+
+    init() {
+        this.initializeMermaid();
+        this.registerGenerators();
+        this.setupSecurityComponents();
+        this.setupEventListeners();
+        this.loadExampleData();
+        this.loadStoredKeys();
+        this.switchProvider('local');
+    }
+
+    initializeMermaid() {
+        mermaid.initialize({ startOnLoad: false, theme: 'default' });
+    }
+
+    registerGenerators() {
+        DiagramRegistry.register(new FlowchartGenerator());
+        DiagramRegistry.register(new SequenceGenerator());
+        console.log('Registered generators:', DiagramRegistry.getAvailableTypes());
+    }
+
+    setupSecurityComponents() {
+        // Add security warning modal to DOM
+        const securityWarningDiv = document.getElementById('securityWarning');
+        securityWarningDiv.innerHTML = createSecurityWarning();
+    }
+
+    setupEventListeners() {
+        // Provider toggle buttons
+        document.querySelectorAll('.toggle-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const provider = e.target.dataset.provider;
+                this.switchProvider(provider);
+            });
+        });
+
+        // Generate button
+        document.getElementById('generateBtn').addEventListener('click', () => {
+            this.generateDiagram();
+        });
+
+        // Copy button
+        document.getElementById('copyBtn').addEventListener('click', () => {
+            this.copyMermaidCode();
+        });
+
+        // Test connection buttons
+        document.getElementById('testOllamaBtn').addEventListener('click', () => {
+            this.testConnection('ollama');
+        });
+
+        document.getElementById('testOpenAIBtn').addEventListener('click', () => {
+            this.testConnection('openai');
+        });
+
+        document.getElementById('testClaudeBtn').addEventListener('click', () => {
+            this.testConnection('claude');
+        });
+
+        document.getElementById('testDeepSeekBtn').addEventListener('click', () => {
+            this.testConnection('deepseek');
+        });
+
+        // API key input event listeners
+        ['openai', 'claude', 'deepseek'].forEach(provider => {
+            const keyInput = document.getElementById(`${provider}Key`);
+            const storageRadios = document.querySelectorAll(`input[name="${provider}Storage"]`);
+            
+            // Save key when it changes
+            keyInput.addEventListener('input', async () => {
+                await this.saveApiKey(provider, keyInput.value);
+            });
+
+            // Update storage when radio changes
+            storageRadios.forEach(radio => {
+                radio.addEventListener('change', async () => {
+                    await this.saveApiKey(provider, keyInput.value);
+                });
+            });
+        });
+
+        // Export dropdown toggle
+        document.getElementById('exportBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.toggleExportMenu();
+        });
+
+        // Close export menu when clicking outside
+        document.addEventListener('click', () => {
+            this.hideExportMenu();
+        });
+
+        // Export options modal tab switching
+        document.querySelectorAll('.format-tab').forEach(tab => {
+            tab.addEventListener('click', (e) => {
+                this.switchExportTab(e.target.dataset.format);
+            });
+        });
+    }
+
+    switchProvider(provider) {
+        this.currentProvider = provider;
+
+        // Update toggle buttons
+        document.querySelectorAll('.toggle-btn').forEach(btn => {
+            btn.classList.remove('active');
+            if (btn.dataset.provider === provider) {
+                btn.classList.add('active');
+            }
+        });
+
+        // Show/hide provider settings
+        document.querySelectorAll('.provider-settings').forEach(settings => {
+            settings.style.display = 'none';
+        });
+
+        if (provider === 'ollama') {
+            document.getElementById('ollamaSettings').style.display = 'block';
+        } else if (provider === 'openai') {
+            document.getElementById('openaiSettings').style.display = 'block';
+        } else if (provider === 'claude') {
+            document.getElementById('claudeSettings').style.display = 'block';
+        } else if (provider === 'deepseek') {
+            document.getElementById('deepseekSettings').style.display = 'block';
+        }
+
+        // Clear status
+        this.clearStatus();
+
+        // Create provider instance
+        this.createProvider();
+    }
+
+    async createProvider() {
+        try {
+            const config = await this.getProviderConfig(this.currentProvider);
+            this.aiProvider = AIProviderFactory.create(this.currentProvider, config);
+        } catch (error) {
+            this.showStatus(`Error creating provider: ${error.message}`, 'error');
+        }
+    }
+
+    async testConnection(providerType) {
+        try {
+            const config = await this.getProviderConfig(providerType);
+            const provider = AIProviderFactory.create(providerType, config);
+            
+            this.showStatus('Testing connection...', 'loading');
+            const result = await provider.testConnection();
+            
+            this.showStatus(result.message, result.success ? 'success' : 'error');
+        } catch (error) {
+            this.showStatus(`Connection test failed: ${error.message}`, 'error');
+        }
+    }
+
+    async getProviderConfig(providerType) {
+        if (providerType === 'ollama') {
+            return {
+                url: document.getElementById('ollamaUrl').value,
+                model: document.getElementById('ollamaModel').value
+            };
+        } else if (providerType === 'openai') {
+            return {
+                apiKey: await this.getApiKey('openai'),
+                model: document.getElementById('openaiModel').value
+            };
+        } else if (providerType === 'claude') {
+            return {
+                apiKey: await this.getApiKey('claude'),
+                model: document.getElementById('claudeModel').value
+            };
+        } else if (providerType === 'deepseek') {
+            return {
+                apiKey: await this.getApiKey('deepseek'),
+                model: document.getElementById('deepseekModel').value
+            };
+        }
+        return {};
+    }
+
+    async generateDiagram() {
+        const description = document.getElementById('description').value.trim();
+        const diagramType = document.getElementById('diagramType').value;
+        const generateBtn = document.getElementById('generateBtn');
+
+        if (!description) {
+            alert('Please enter a process description');
+            return;
+        }
+
+        generateBtn.disabled = true;
+        generateBtn.textContent = 'Generating...';
+
+        try {
+            this.showStatus('Processing with AI...', 'loading');
+            
+            // Recreate provider with current settings
+            await this.createProvider();
+            
+            if (!this.aiProvider) {
+                throw new Error('Failed to create AI provider');
+            }
+
+            const mermaidCode = await this.aiProvider.process(description, diagramType);
+            this.currentMermaidCode = mermaidCode;
+
+            // Display code
+            document.getElementById('codeOutput').textContent = mermaidCode;
+            document.getElementById('codeOutput').style.display = 'block';
+
+            // Render diagram
+            await this.renderDiagram(mermaidCode);
+
+            this.showStatus('✅ Diagram generated successfully!', 'success');
+
+        } catch (error) {
+            console.error('Error generating diagram:', error);
+            this.showStatus(`❌ Error: ${error.message}`, 'error');
+            document.getElementById('diagramContainer').innerHTML = 
+                `<div style="color: red;">Error: ${error.message}</div>`;
+        } finally {
+            generateBtn.disabled = false;
+            generateBtn.textContent = 'Generate Diagram';
+        }
+    }
+
+    async renderDiagram(mermaidCode) {
+        const diagramContainer = document.getElementById('diagramContainer');
+        diagramContainer.innerHTML = '';
+
+        try {
+            const { svg } = await mermaid.render('generatedDiagram', mermaidCode);
+            diagramContainer.innerHTML = svg;
+        } catch (error) {
+            throw new Error(`Mermaid rendering failed: ${error.message}`);
+        }
+    }
+
+    copyMermaidCode() {
+        if (!this.currentMermaidCode) {
+            alert('Generate a diagram first');
+            return;
+        }
+
+        navigator.clipboard.writeText(this.currentMermaidCode).then(() => {
+            const btn = document.getElementById('copyBtn');
+            const originalText = btn.textContent;
+            btn.textContent = 'Copied!';
+            btn.style.background = '#38a169';
+
+            setTimeout(() => {
+                btn.textContent = originalText;
+                btn.style.background = '#48bb78';
+            }, 2000);
+        });
+    }
+
+    showStatus(message, type = 'loading') {
+        const statusDiv = document.getElementById('statusMessage');
+        statusDiv.innerHTML = `<div class="status ${type}">${message}</div>`;
+    }
+
+    clearStatus() {
+        document.getElementById('statusMessage').innerHTML = '';
+    }
+
+    loadExampleData() {
+        const exampleText = `When a user wants to register, they first fill out a form with their details. The system validates the information and checks if the email already exists. If it exists, show an error. Otherwise, create the account, send a confirmation email, and redirect to the dashboard.`;
+        document.getElementById('description').value = exampleText;
+    }
+
+    // Security-related methods
+    async loadStoredKeys() {
+        const providers = ['openai', 'claude', 'deepseek'];
+        for (const provider of providers) {
+            const storedKey = await secureStorage.getApiKey(provider);
+            if (storedKey) {
+                document.getElementById(`${provider}Key`).value = storedKey;
+                // Mark as persistent storage
+                const persistentRadio = document.querySelector(`input[name="${provider}Storage"][value="persistent"]`);
+                if (persistentRadio) persistentRadio.checked = true;
+                this.updateKeyStatus(provider, 'stored');
+            }
+        }
+    }
+
+    async saveApiKey(provider, key) {
+        const storageMode = document.querySelector(`input[name="${provider}Storage"]:checked`)?.value || 'session';
+        
+        if (storageMode === 'persistent') {
+            const success = await secureStorage.storeApiKey(provider, key);
+            this.updateKeyStatus(provider, success ? 'stored' : 'error');
+        } else {
+            // Session-only storage
+            this.sessionKeys[provider] = key;
+            this.updateKeyStatus(provider, 'session');
+        }
+    }
+
+    async getApiKey(provider) {
+        // Try session storage first
+        if (this.sessionKeys[provider]) {
+            return this.sessionKeys[provider];
+        }
+        
+        // Then try encrypted storage
+        const storedKey = await secureStorage.getApiKey(provider);
+        return storedKey || '';
+    }
+
+    updateKeyStatus(provider, status) {
+        const statusDiv = document.getElementById(`${provider}KeyStatus`);
+        if (!statusDiv) return;
+
+        statusDiv.className = `key-status ${status}`;
+        
+        switch (status) {
+            case 'stored':
+                statusDiv.innerHTML = '🔒 Encrypted & stored (24h)';
+                break;
+            case 'session':
+                statusDiv.innerHTML = '🔓 Session only';
+                break;
+            case 'error':
+                statusDiv.innerHTML = '❌ Storage failed';
+                break;
+            default:
+                statusDiv.innerHTML = '';
+        }
+    }
+
+    toggleKeyVisibility(inputId) {
+        const input = document.getElementById(inputId);
+        const toggle = input.nextElementSibling;
+        
+        if (input.type === 'password') {
+            input.type = 'text';
+            toggle.textContent = '🙈';
+        } else {
+            input.type = 'password';
+            toggle.textContent = '👁️';
+        }
+    }
+
+    toggleSecurityWarning() {
+        const warning = document.querySelector('.security-warning');
+        if (warning.style.display === 'none' || !warning.style.display) {
+            warning.style.display = 'flex';
+        } else {
+            warning.style.display = 'none';
+        }
+    }
+
+    async clearAllApiKeys() {
+        if (!confirm('Clear all stored API keys? This cannot be undone.')) {
+            return;
+        }
+
+        // Clear encrypted storage
+        secureStorage.clearAllKeys();
+        
+        // Clear session storage
+        this.sessionKeys = {};
+        
+        // Clear form inputs
+        const keyInputs = ['openaiKey', 'claudeKey', 'deepseekKey'];
+        keyInputs.forEach(id => {
+            const input = document.getElementById(id);
+            if (input) input.value = '';
+        });
+
+        // Reset storage options to session-only
+        const storageRadios = document.querySelectorAll('input[name*="Storage"][value="session"]');
+        storageRadios.forEach(radio => radio.checked = true);
+
+        // Clear status indicators
+        ['openai', 'claude', 'deepseek'].forEach(provider => {
+            this.updateKeyStatus(provider, '');
+        });
+
+        this.showStatus('🗑️ All API keys cleared successfully', 'success');
+    }
+
+    // Export functionality methods
+    toggleExportMenu() {
+        const menu = document.getElementById('exportMenu');
+        menu.classList.toggle('show');
+    }
+
+    hideExportMenu() {
+        const menu = document.getElementById('exportMenu');
+        menu.classList.remove('show');
+    }
+
+    async exportDiagram(format) {
+        this.hideExportMenu();
+        
+        console.log(`🔧 Starting ${format} export process...`);
+        
+        // Check if diagram exists
+        const diagramContainer = document.getElementById('diagramContainer');
+        const svgElement = diagramContainer.querySelector('svg');
+        
+        console.log('Diagram container:', diagramContainer);
+        console.log('SVG element found:', svgElement);
+        
+        if (!svgElement) {
+            console.error('No SVG element found for export');
+            this.showStatus('❌ Please generate a diagram first', 'error');
+            return;
+        }
+
+        try {
+            // Get current diagram type from dropdown
+            this.currentDiagramType = document.getElementById('diagramType').value;
+            console.log('Diagram type:', this.currentDiagramType);
+            
+            this.showStatus(`📥 Exporting ${format.toUpperCase()}...`, 'loading');
+
+            if (format === 'png') {
+                console.log('Calling exportAsPNG...');
+                await this.exporter.exportAsPNG(this.currentDiagramType);
+            } else if (format === 'pdf') {
+                console.log('Calling exportAsPDF...');
+                await this.exporter.exportAsPDF(this.currentDiagramType);
+            }
+
+            console.log(`${format} export completed successfully`);
+            this.showStatus(`✅ ${format.toUpperCase()} exported successfully!`, 'success');
+
+        } catch (error) {
+            console.error('Export failed with error:', error);
+            console.error('Error stack:', error.stack);
+            this.showStatus(`❌ Export failed: ${error.message}`, 'error');
+        }
+    }
+
+    showExportOptions() {
+        this.hideExportMenu();
+        const modal = document.getElementById('exportOptionsModal');
+        modal.style.display = 'flex';
+    }
+
+    hideExportOptions() {
+        const modal = document.getElementById('exportOptionsModal');
+        modal.style.display = 'none';
+    }
+
+    switchExportTab(format) {
+        // Update tab active state
+        document.querySelectorAll('.format-tab').forEach(tab => {
+            tab.classList.remove('active');
+        });
+        document.querySelector(`[data-format="${format}"]`).classList.add('active');
+
+        // Show/hide options
+        document.querySelectorAll('.format-options').forEach(options => {
+            options.style.display = 'none';
+        });
+        document.getElementById(`${format}Options`).style.display = 'grid';
+    }
+
+    async exportWithOptions() {
+        // Get active tab
+        const activeTab = document.querySelector('.format-tab.active');
+        const format = activeTab.dataset.format;
+
+        // Get options from form
+        let options = {};
+        if (format === 'png') {
+            options = {
+                scale: parseFloat(document.getElementById('pngScale').value),
+                backgroundColor: document.getElementById('pngBackground').value,
+                quality: parseFloat(document.getElementById('pngQuality').value)
+            };
+        } else if (format === 'pdf') {
+            options = {
+                format: document.getElementById('pdfFormat').value,
+                orientation: document.getElementById('pdfOrientation').value,
+                margin: parseInt(document.getElementById('pdfMargin').value),
+                backgroundColor: document.getElementById('pdfBackground').value
+            };
+        }
+
+        // Hide modal
+        this.hideExportOptions();
+
+        // Check if diagram exists
+        const diagramContainer = document.getElementById('diagramContainer');
+        const svgElement = diagramContainer.querySelector('svg');
+        
+        if (!svgElement) {
+            this.showStatus('❌ Please generate a diagram first', 'error');
+            return;
+        }
+
+        try {
+            this.currentDiagramType = document.getElementById('diagramType').value;
+            this.showStatus(`📥 Exporting ${format.toUpperCase()} with custom options...`, 'loading');
+
+            if (format === 'png') {
+                await this.exporter.exportAsPNG(this.currentDiagramType, options);
+            } else if (format === 'pdf') {
+                await this.exporter.exportAsPDF(this.currentDiagramType, options);
+            }
+
+            this.showStatus(`✅ ${format.toUpperCase()} exported successfully!`, 'success');
+
+        } catch (error) {
+            console.error('Export with options failed:', error);
+            this.showStatus(`❌ Export failed: ${error.message}`, 'error');
+        }
+    }
+}
+
+// Initialize application when DOM is loaded
+document.addEventListener('DOMContentLoaded', () => {
+    window.app = new AppState();
+});

@@ -1,0 +1,26 @@
+{
+  "name": "mermaid-editor",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "AI-Powered Mermaid Diagram Generator",
+  "main": "start.html",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node test-e2e.js",
+    "test:providers": "node test-local-provider.js",
+    "test:generators": "node test-generators.js",
+    "test:integrated": "node test-integrated-system.js",
+    "test:new": "node test-new-providers.js",
+    "test:security": "echo 'Security tests run in browser - visit http://localhost:3000 and check console'",
+    "test:export": "echo 'Export tests run in browser - visit http://localhost:3000, generate diagram, try export options'",
+    "start": "npm run dev"
+  },
+  "devDependencies": {
+    "vite": "^6.3.6"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}
