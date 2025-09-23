@@ -5,6 +5,11 @@ export class OpenAIProvider extends BaseProvider {
         super('OpenAI');
         this.apiKey = apiKey;
         this.model = model;
+        this.setApiUrl(model);
+    }
+
+    setApiUrl(model) {
+        // All models use OpenAI API directly
         this.apiUrl = 'https://api.openai.com/v1/chat/completions';
     }
 
@@ -15,6 +20,50 @@ export class OpenAIProvider extends BaseProvider {
 
         const prompt = this.createPrompt(description, diagramType);
 
+        // Use Responses API for GPT-5, Chat API for others
+        if (this.model === 'gpt-5') {
+            return await this.processWithResponsesAPI(prompt);
+        } else {
+            return await this.processWithChatAPI(prompt);
+        }
+    }
+
+    async processWithResponsesAPI(prompt) {
+        const response = await fetch('https://api.openai.com/v1/responses', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${this.apiKey}`
+            },
+            body: JSON.stringify({
+                model: this.model,
+                input: [
+                    {
+                        role: 'user',
+                        content: `You are an expert at creating Mermaid diagrams from process descriptions. ${prompt}`
+                    }
+                ]
+            })
+        });
+
+        if (!response.ok) {
+            let errorMessage = `OpenAI request failed: ${response.status} ${response.statusText}`;
+            try {
+                const errorData = await response.json();
+                if (errorData.error && errorData.error.message) {
+                    errorMessage += ` - ${errorData.error.message}`;
+                }
+            } catch (e) {
+                // If we can't parse the error response, just use the status
+            }
+            throw new Error(errorMessage);
+        }
+
+        const data = await response.json();
+        return this.extractMermaidCode(data.output_text);
+    }
+
+    async processWithChatAPI(prompt) {
         const response = await fetch(this.apiUrl, {
             method: 'POST',
             headers: {
@@ -33,7 +82,16 @@ export class OpenAIProvider extends BaseProvider {
         });
 
         if (!response.ok) {
-            throw new Error(`OpenAI request failed: ${response.statusText}`);
+            let errorMessage = `OpenAI request failed: ${response.status} ${response.statusText}`;
+            try {
+                const errorData = await response.json();
+                if (errorData.error && errorData.error.message) {
+                    errorMessage += ` - ${errorData.error.message}`;
+                }
+            } catch (e) {
+                // If we can't parse the error response, just use the status
+            }
+            throw new Error(errorMessage);
         }
 
         const data = await response.json();
@@ -42,9 +100,9 @@ export class OpenAIProvider extends BaseProvider {
 
     async testConnection() {
         if (!this.apiKey) {
-            return { 
-                success: false, 
-                message: '❌ Please enter your OpenAI API key' 
+            return {
+                success: false,
+                message: '❌ Please enter your OpenAI API key'
             };
         }
 
@@ -56,20 +114,20 @@ export class OpenAIProvider extends BaseProvider {
             });
 
             if (response.ok) {
-                return { 
-                    success: true, 
-                    message: '✅ Connected to OpenAI successfully!' 
+                return {
+                    success: true,
+                    message: '✅ Connected to OpenAI successfully!'
                 };
             } else {
-                return { 
-                    success: false, 
-                    message: '❌ Invalid API key or connection failed' 
+                return {
+                    success: false,
+                    message: '❌ Invalid API key or connection failed'
                 };
             }
         } catch (error) {
-            return { 
-                success: false, 
-                message: `❌ Connection failed: ${error.message}` 
+            return {
+                success: false,
+                message: `❌ Connection failed: ${error.message}`
             };
         }
     }
@@ -80,5 +138,6 @@ export class OpenAIProvider extends BaseProvider {
 
     setModel(model) {
         this.model = model;
+        this.setApiUrl(model);
     }
 }

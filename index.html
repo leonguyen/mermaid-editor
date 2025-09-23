@@ -63,12 +63,16 @@
                         <div class="form-group">
                             <label for="openaiModel">Model</label>
                             <select id="openaiModel">
-                                <option value="gpt-5">GPT-5</option>
-                                <option value="gpt-5-turbo">GPT-5 Turbo</option>
+                                <option value="gpt-5">GPT-5 (Responses API)</option>
+                                <option value="gpt-4o">GPT-4o (Latest)</option>
+                                <option value="gpt-4o-mini">GPT-4o Mini</option>
+                                <option value="gpt-4-turbo">GPT-4 Turbo</option>
                                 <option value="gpt-4">GPT-4</option>
                                 <option value="gpt-3.5-turbo">GPT-3.5 Turbo</option>
-                                <option value="gpt-4-turbo">GPT-4 Turbo</option>
                             </select>
+                            <small style="color: #666; font-size: 12px; margin-top: 5px; display: block;">
+                                💡 GPT-5 uses OpenAI's new Responses API, others use Chat API
+                            </small>
                         </div>
                         <button class="btn btn-secondary" id="testOpenAIBtn">Test Connection</button>
                     </div>

@@ -909,10 +909,13 @@ export class DiagramExporter {
             allElements.forEach(element => {
                 // Convert colors to black/white with patterns
                 this.convertColorsToPatentCompliant(element);
-                
+
                 // Ensure minimum 12pt font size
                 this.enforceMinimumFontSize(element);
-                
+
+                // Format reference numbers for patent compliance
+                this.formatPatentReferenceNumbers(element);
+
                 // Remove problematic styling
                 this.removeNonPatentCompliantStyles(element);
             });
@@ -1090,6 +1093,92 @@ export class DiagramExporter {
                 return match;
             });
             element.setAttribute('style', newStyle);
+        }
+    }
+
+    /**
+     * Format reference numbers for patent compliance
+     * @param {Element} element - SVG element to process
+     */
+    formatPatentReferenceNumbers(element) {
+        // Process text elements that might contain reference numbers
+        if (element.tagName === 'text' || element.tagName === 'tspan') {
+            const textContent = element.textContent;
+            if (textContent) {
+                // Pattern to match reference numbers like "system (100)", "component (25)", etc.
+                const referencePattern = /(.+?)\s*\((\d+)\)/g;
+                let match;
+                let hasReferences = false;
+
+                // Check if text contains reference numbers
+                while ((match = referencePattern.exec(textContent)) !== null) {
+                    hasReferences = true;
+                    break;
+                }
+
+                if (hasReferences) {
+                    // Reset regex for replacement
+                    referencePattern.lastIndex = 0;
+
+                    // For SVG, we need to create separate tspan elements to make reference numbers bold
+                    const parts = [];
+                    let lastIndex = 0;
+                    let match;
+
+                    while ((match = referencePattern.exec(textContent)) !== null) {
+                        // Add text before the match
+                        if (match.index > lastIndex) {
+                            parts.push({
+                                text: textContent.substring(lastIndex, match.index),
+                                bold: false
+                            });
+                        }
+
+                        // Add the entity name (normal)
+                        parts.push({
+                            text: match[1].trim() + ' ',
+                            bold: false
+                        });
+
+                        // Add the reference number (bold)
+                        parts.push({
+                            text: match[2],
+                            bold: true
+                        });
+
+                        lastIndex = match.index + match[0].length;
+                    }
+
+                    // Add any remaining text
+                    if (lastIndex < textContent.length) {
+                        parts.push({
+                            text: textContent.substring(lastIndex),
+                            bold: false
+                        });
+                    }
+
+                    // Clear existing text content
+                    element.textContent = '';
+
+                    // Create tspan elements for each part
+                    parts.forEach(part => {
+                        if (part.text.trim()) {
+                            const tspan = document.createElementNS('http://www.w3.org/2000/svg', 'tspan');
+                            tspan.textContent = part.text;
+
+                            if (part.bold) {
+                                tspan.setAttribute('font-weight', 'bold');
+                                // Also add to style for better compatibility
+                                tspan.setAttribute('style', 'font-weight: bold;');
+                            }
+
+                            element.appendChild(tspan);
+                        }
+                    });
+
+                    console.log(`Formatted reference numbers in text: "${textContent}" -> parts:`, parts);
+                }
+            }
         }
     }
 
