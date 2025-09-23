@@ -121,6 +121,20 @@ class AppState {
         document.getElementById('patentFriendly').addEventListener('change', (e) => {
             this.handlePatentFriendlyToggle(e.target.checked);
         });
+
+        // Auto-inference toggle
+        document.getElementById('autoInference').addEventListener('change', (e) => {
+            this.handleAutoInferenceToggle(e.target.checked);
+        });
+
+        // Description text change for auto-inference (with debounce)
+        let inferenceTimeout;
+        document.getElementById('description').addEventListener('input', () => {
+            clearTimeout(inferenceTimeout);
+            inferenceTimeout = setTimeout(() => {
+                this.handleDescriptionChange();
+            }, 500); // 500ms debounce
+        });
     }
 
     switchProvider(provider) {
@@ -514,12 +528,16 @@ Gray: Other components`;
             
             this.showStatus(`📥 Exporting ${format.toUpperCase()}...`, 'loading');
 
+            // Generate filename with timestamp
+            const filename = this.generateExportFilename(format);
+            console.log('Generated filename:', filename);
+
             if (format === 'png') {
                 console.log('Calling exportAsPNG...');
-                await this.exporter.exportAsPNG(this.currentDiagramType, options);
+                await this.exporter.exportAsPNG(this.currentDiagramType, { ...options, filename });
             } else if (format === 'pdf') {
                 console.log('Calling exportAsPDF...');
-                await this.exporter.exportAsPDF(this.currentDiagramType, options);
+                await this.exporter.exportAsPDF(this.currentDiagramType, { ...options, filename });
             }
 
             console.log(`${format} export completed successfully`);
@@ -601,10 +619,14 @@ Gray: Other components`;
             this.currentDiagramType = document.getElementById('diagramType').value;
             this.showStatus(`📥 Exporting ${format.toUpperCase()} with custom options...`, 'loading');
 
+            // Generate filename with timestamp
+            const filename = this.generateExportFilename(format);
+            console.log('Generated filename for custom export:', filename);
+
             if (format === 'png') {
-                await this.exporter.exportAsPNG(this.currentDiagramType, options);
+                await this.exporter.exportAsPNG(this.currentDiagramType, { ...options, filename });
             } else if (format === 'pdf') {
-                await this.exporter.exportAsPDF(this.currentDiagramType, options);
+                await this.exporter.exportAsPDF(this.currentDiagramType, { ...options, filename });
             }
 
             this.showStatus(`✅ ${format.toUpperCase()} exported successfully!`, 'success');
@@ -709,6 +731,280 @@ Gray: Other components`;
         }
         
         return width / height;
+    }
+
+    handleAutoInferenceToggle(isEnabled) {
+        console.log('Auto-inference mode:', isEnabled ? 'enabled' : 'disabled');
+        
+        const diagramTypeSelect = document.getElementById('diagramType');
+        
+        if (isEnabled) {
+            // Disable dropdown and infer type from description
+            diagramTypeSelect.disabled = true;
+            this.inferChartTypeFromDescription();
+            this.showStatus('🧠 Auto-detection enabled - diagram type will be inferred from description', 'success');
+        } else {
+            // Enable dropdown
+            diagramTypeSelect.disabled = false;
+            this.clearStatus();
+        }
+    }
+
+    handleDescriptionChange() {
+        // Only auto-infer if the toggle is enabled
+        const autoInferenceEnabled = document.getElementById('autoInference').checked;
+        if (autoInferenceEnabled) {
+            this.inferChartTypeFromDescription();
+        }
+    }
+
+    inferChartTypeFromDescription() {
+        const description = document.getElementById('description').value.toLowerCase();
+        const diagramTypeSelect = document.getElementById('diagramType');
+        
+        if (!description.trim()) {
+            return;
+        }
+
+        const inferredType = this.detectChartType(description);
+        
+        if (inferredType && inferredType !== diagramTypeSelect.value) {
+            diagramTypeSelect.value = inferredType;
+            console.log(`Auto-inferred diagram type: ${inferredType}`);
+            
+            // Show brief status update
+            const typeLabel = diagramTypeSelect.selectedOptions[0].textContent.split(' - ')[0];
+            this.showStatus(`🎯 Detected: ${typeLabel}`, 'success');
+            
+            // Clear status after 2 seconds
+            setTimeout(() => {
+                if (document.getElementById('autoInference').checked) {
+                    this.showStatus('🧠 Auto-detection active', 'loading');
+                }
+            }, 2000);
+        }
+    }
+
+    detectChartType(description) {
+        // Define keywords and patterns for each chart type
+        const patterns = {
+            sequence: [
+                /\b(actor|participant|user|system|client|server)\b.*\b(interact|communicate|call|request|response|message|send|receive)\b/,
+                /\b(sequence|interaction|communication|api call|request.*response|message flow)\b/,
+                /\bover time\b.*\b(interaction|communication)\b/
+            ],
+            flowchart: [
+                /\b(process|workflow|flow|step|decision|branch|if.*then|condition)\b/,
+                /\b(start|begin|end|finish|complete|next|then|follow|proceed)\b/,
+                /\b(flowchart|process flow|workflow|decision tree|algorithm)\b/
+            ],
+            class: [
+                /\b(class|object|inheritance|extend|implement|method|property|attribute)\b/,
+                /\b(oop|object.*oriented|class diagram|uml)\b/,
+                /\b(relationship|association|composition|aggregation)\b/
+            ],
+            state: [
+                /\b(state|status|condition|mode|phase|transition|change)\b/,
+                /\b(from.*to|becomes|transitions|switches|state machine)\b/,
+                /\b(idle|active|pending|processing|completed|failed)\b/
+            ],
+            er: [
+                /\b(entity|table|database|relation|foreign key|primary key|column|field)\b/,
+                /\b(erd|entity relationship|database design|schema|sql)\b/,
+                /\b(one.*many|many.*many|one.*one|relationship|association)\b/
+            ],
+            gantt: [
+                /\b(project|timeline|schedule|task|milestone|deadline|duration)\b/,
+                /\b(gantt|project management|planning|roadmap)\b/,
+                /\b(start.*date|end.*date|dependency|critical path)\b/
+            ],
+            pie: [
+                /\b(percentage|proportion|share|distribution|breakdown|part of)\b/,
+                /\b(pie chart|pie|percent|ratio|fraction)\b/,
+                /\b(\d+%|\d+\s*percent|portion|segment)\b/
+            ],
+            timeline: [
+                /\b(chronolog|history|events over time|timeline|sequence of events)\b/,
+                /\b(year|date|time|period|era|age|when|before|after)\b/,
+                /\b(historical|evolution|development over time)\b/
+            ],
+            journey: [
+                /\b(user journey|customer journey|experience|touch.*point|interaction)\b/,
+                /\b(user.*experience|ux|customer.*experience|journey map)\b/,
+                /\b(persona|user.*story|customer.*story)\b/
+            ],
+            mindmap: [
+                /\b(mind map|concept map|brainstorm|ideas|thoughts|central.*idea)\b/,
+                /\b(hierarchy|branch|sub.*topic|main.*idea|organize.*thoughts)\b/,
+                /\b(creative|thinking|planning|structure.*ideas)\b/
+            ],
+            gitgraph: [
+                /\b(git|branch|merge|commit|pull.*request|repository|version.*control)\b/,
+                /\b(feature.*branch|main.*branch|develop|release)\b/,
+                /\b(git.*flow|branching.*strategy|version.*history)\b/
+            ],
+            quadrant: [
+                /\b(quadrant|matrix|2x2|four.*quadrant|grid)\b/,
+                /\b(priority.*matrix|eisenhower|important.*urgent)\b/,
+                /\b(high.*low|important.*unimportant|urgent.*not.*urgent)\b/
+            ],
+            sankey: [
+                /\b(flow|stream|movement|transfer|allocation)\b.*\b(quantity|amount|volume)\b/,
+                /\b(sankey|flow.*diagram|energy.*flow|resource.*flow)\b/,
+                /\b(from.*to.*with.*quantity|flow.*between)\b/
+            ],
+            c4: [
+                /\b(software.*architecture|system.*architecture|component|container)\b/,
+                /\b(c4.*model|context.*diagram|system.*context)\b/,
+                /\b(microservice|service|system.*boundary|architectural)\b/
+            ],
+            block: [
+                /\b(block.*diagram|system.*component|component.*diagram)\b/,
+                /\b(hardware|circuit|system.*design|block)\b/,
+                /\b(component.*connection|system.*overview)\b/
+            ],
+            requirement: [
+                /\b(requirement|functional.*requirement|non.*functional)\b/,
+                /\b(specification|criteria|constraint|acceptance.*criteria)\b/,
+                /\b(shall|must|should|requirement.*diagram)\b/
+            ],
+            xychart: [
+                /\b(x.*y|scatter.*plot|correlation|chart|graph|plot)\b/,
+                /\b(data.*point|coordinate|axis|regression|trend)\b/,
+                /\b(relationship.*between|compare.*variable)\b/
+            ]
+        };
+
+        // Score each chart type based on pattern matches
+        const scores = {};
+        
+        for (const [chartType, typePatterns] of Object.entries(patterns)) {
+            scores[chartType] = 0;
+            
+            for (const pattern of typePatterns) {
+                if (pattern.test(description)) {
+                    scores[chartType] += 1;
+                    
+                    // Bonus points for exact matches
+                    if (description.includes(chartType)) {
+                        scores[chartType] += 2;
+                    }
+                }
+            }
+        }
+
+        // Find the chart type with the highest score
+        let maxScore = 0;
+        let bestMatch = 'flowchart'; // default fallback
+        
+        for (const [chartType, score] of Object.entries(scores)) {
+            if (score > maxScore) {
+                maxScore = score;
+                bestMatch = chartType;
+            }
+        }
+
+        // Only return a match if we have reasonable confidence (score > 0)
+        return maxScore > 0 ? bestMatch : 'flowchart';
+    }
+
+    generateExportFilename(format) {
+        const description = document.getElementById('description').value;
+        const diagramType = document.getElementById('diagramType').value;
+        
+        // Generate descriptive name from content
+        const descriptiveName = this.extractDescriptiveName(description, diagramType);
+        
+        // Generate timestamp
+        const timestamp = this.formatTimestamp();
+        
+        // Combine parts
+        return `${descriptiveName}_${timestamp}.${format}`;
+    }
+
+    extractDescriptiveName(description, diagramType) {
+        // Handle empty description
+        if (!description || !description.trim()) {
+            return diagramType;
+        }
+
+        // Clean and extract meaningful words from description
+        const text = description.toLowerCase()
+            .replace(/[^\w\s-]/g, ' ') // Remove special chars except hyphens
+            .replace(/\s+/g, ' ') // Normalize spaces
+            .trim();
+
+        // Extract key phrases and important words
+        const importantWords = this.extractKeyWords(text, diagramType);
+        
+        if (importantWords.length > 0) {
+            // Use up to 3 key words, join with hyphens
+            return importantWords.slice(0, 3).join('-');
+        }
+        
+        // Fallback to diagram type
+        return diagramType;
+    }
+
+    extractKeyWords(text, diagramType) {
+        // Common stop words to exclude
+        const stopWords = new Set([
+            'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for', 'of', 'with', 'by', 'from', 'as',
+            'is', 'are', 'was', 'were', 'be', 'been', 'being', 'have', 'has', 'had', 'do', 'does', 'did', 'will',
+            'would', 'could', 'should', 'may', 'might', 'can', 'must', 'shall', 'this', 'that', 'these', 'those',
+            'i', 'you', 'he', 'she', 'it', 'we', 'they', 'me', 'him', 'her', 'us', 'them', 'my', 'your', 'his',
+            'its', 'our', 'their', 'diagram', 'chart', 'show', 'shows', 'showing', 'represents', 'represent'
+        ]);
+
+        // Domain-specific keywords that are important
+        const importantTerms = new Set([
+            'system', 'process', 'workflow', 'user', 'data', 'api', 'service', 'component', 'class', 'entity',
+            'database', 'table', 'relationship', 'flow', 'sequence', 'timeline', 'project', 'task', 'state',
+            'journey', 'experience', 'architecture', 'design', 'model', 'structure', 'hierarchy', 'network',
+            'circulation', 'loop', 'pump', 'reservoir', 'nozzle', 'filter', 'meter', 'pressure', 'control',
+            'management', 'planning', 'development', 'analysis', 'monitoring', 'interface', 'interaction'
+        ]);
+
+        const words = text.split(/\s+/)
+            .map(word => word.trim())
+            .filter(word => word.length > 2) // Minimum 3 characters
+            .filter(word => !stopWords.has(word))
+            .filter(word => /^[a-zA-Z0-9-]+$/.test(word)); // Only alphanumeric and hyphens
+
+        // Prioritize important terms, then use frequency
+        const wordFreq = {};
+        const keyWords = [];
+
+        // First, add important terms that appear in the text
+        words.forEach(word => {
+            if (importantTerms.has(word) && !keyWords.includes(word)) {
+                keyWords.push(word);
+            }
+            wordFreq[word] = (wordFreq[word] || 0) + 1;
+        });
+
+        // Add most frequent words that aren't already included
+        const sortedWords = Object.entries(wordFreq)
+            .sort(([,a], [,b]) => b - a) // Sort by frequency descending
+            .map(([word]) => word)
+            .filter(word => !keyWords.includes(word));
+
+        // Combine important terms with frequent words
+        return [...keyWords, ...sortedWords].slice(0, 5);
+    }
+
+    formatTimestamp() {
+        const now = new Date();
+        
+        // Format: YYYY-MM-DD_HH-MM-SS
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        const seconds = String(now.getSeconds()).padStart(2, '0');
+        
+        return `${year}-${month}-${day}_${hours}-${minutes}-${seconds}`;
     }
 }
 

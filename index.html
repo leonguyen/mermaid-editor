@@ -176,6 +176,19 @@ This mermaid diagram represents a circulation loop system from reservoir through
                 </div>
                 
                 <div class="form-group">
+                    <div class="auto-inference-toggle">
+                        <label>
+                            <input type="checkbox" id="autoInference">
+                            <span class="toggle-slider"></span>
+                            Auto-detect Chart Type
+                        </label>
+                        <small style="color: #666; font-size: 12px; margin-top: 5px; display: block;">
+                            🧠 Automatically infer diagram type from description text
+                        </small>
+                    </div>
+                </div>
+
+                <div class="form-group">
                     <label for="diagramType">Diagram Type</label>
                     <select id="diagramType">
                         <option value="flowchart">Flowchart - Process flows and decision trees</option>

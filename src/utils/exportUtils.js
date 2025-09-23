@@ -132,7 +132,8 @@ export class DiagramExporter {
                         canvas.toBlob((blob) => {
                             if (blob) {
                                 console.log('PNG blob created, size:', blob.size);
-                                this.downloadBlob(blob, `${diagramType}-diagram.png`);
+                                const filename = opts.filename || `${diagramType}-diagram.png`;
+                                this.downloadBlob(blob, filename);
                                 resolve(true);
                             } else {
                                 reject(new Error('Failed to create PNG blob'));
@@ -246,7 +247,8 @@ export class DiagramExporter {
                 pageWidth - opts.margin - 50, opts.margin - 5);
 
             // Save PDF
-            pdf.save(`${diagramType}-diagram.pdf`);
+            const filename = opts.filename || `${diagramType}-diagram.pdf`;
+            pdf.save(filename);
             
             return true;
 
