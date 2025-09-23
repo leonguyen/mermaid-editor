@@ -116,6 +116,11 @@ class AppState {
                 this.switchExportTab(e.target.dataset.format);
             });
         });
+
+        // Patent friendly mode toggle
+        document.getElementById('patentFriendly').addEventListener('change', (e) => {
+            this.handlePatentFriendlyToggle(e.target.checked);
+        });
     }
 
     switchProvider(provider) {
@@ -498,14 +503,23 @@ Gray: Other components`;
             this.currentDiagramType = document.getElementById('diagramType').value;
             console.log('Diagram type:', this.currentDiagramType);
             
+            // Check if patent friendly mode is enabled
+            const patentFriendly = document.getElementById('patentFriendly').checked;
+            let options = {};
+            
+            if (patentFriendly) {
+                options = this.applyPatentFriendlyOptions({}, format);
+                console.log('Patent friendly options applied:', options);
+            }
+            
             this.showStatus(`📥 Exporting ${format.toUpperCase()}...`, 'loading');
 
             if (format === 'png') {
                 console.log('Calling exportAsPNG...');
-                await this.exporter.exportAsPNG(this.currentDiagramType);
+                await this.exporter.exportAsPNG(this.currentDiagramType, options);
             } else if (format === 'pdf') {
                 console.log('Calling exportAsPDF...');
-                await this.exporter.exportAsPDF(this.currentDiagramType);
+                await this.exporter.exportAsPDF(this.currentDiagramType, options);
             }
 
             console.log(`${format} export completed successfully`);
@@ -565,6 +579,12 @@ Gray: Other components`;
             };
         }
 
+        // Apply patent friendly settings if enabled
+        const patentFriendly = document.getElementById('patentFriendly').checked;
+        if (patentFriendly) {
+            options = this.applyPatentFriendlyOptions(options, format);
+        }
+
         // Hide modal
         this.hideExportOptions();
 
@@ -593,6 +613,102 @@ Gray: Other components`;
             console.error('Export with options failed:', error);
             this.showStatus(`❌ Export failed: ${error.message}`, 'error');
         }
+    }
+
+    handlePatentFriendlyToggle(isEnabled) {
+        console.log('Patent friendly mode:', isEnabled ? 'enabled' : 'disabled');
+        
+        if (isEnabled) {
+            // Auto-optimize for patent documents - prefer portrait A4
+            const pdfOrientationSelect = document.getElementById('pdfOrientation');
+            const pdfFormatSelect = document.getElementById('pdfFormat');
+            
+            if (pdfFormatSelect) {
+                pdfFormatSelect.value = 'A4';
+            }
+            if (pdfOrientationSelect) {
+                pdfOrientationSelect.value = 'portrait';
+            }
+            
+            this.showStatus('📄 Patent friendly mode enabled - optimizing for A4 paper', 'success');
+        }
+    }
+
+    applyPatentFriendlyOptions(options, format) {
+        if (format === 'pdf') {
+            // For PDF exports, use patent-friendly settings
+            const diagramContainer = document.getElementById('diagramContainer');
+            const svgElement = diagramContainer.querySelector('svg');
+            
+            if (svgElement) {
+                const aspectRatio = this.calculateAspectRatio(svgElement);
+                
+                // A4 dimensions: Portrait 210×297mm, Landscape 297×210mm
+                // Portrait A4 aspect ratio: 210/297 ≈ 0.707
+                // Landscape A4 aspect ratio: 297/210 ≈ 1.414
+                
+                const portraitRatio = 210 / 297; // ~0.707
+                const landscapeRatio = 297 / 210; // ~1.414
+                
+                // Determine best orientation based on diagram aspect ratio
+                let orientation;
+                if (aspectRatio <= 1.0) {
+                    // Taller or square diagrams work better in portrait
+                    orientation = 'portrait';
+                } else if (aspectRatio >= 1.5) {
+                    // Very wide diagrams need landscape
+                    orientation = 'landscape';
+                } else {
+                    // Medium aspect ratios: prefer portrait but check fit
+                    const portraitFit = aspectRatio / portraitRatio;
+                    const landscapeFit = aspectRatio / landscapeRatio;
+                    
+                    // Choose orientation that requires less scaling
+                    orientation = portraitFit <= landscapeFit ? 'portrait' : 'landscape';
+                }
+                
+                return {
+                    ...options,
+                    format: 'A4',
+                    orientation: orientation,
+                    margin: 20, // Standard margin for patent documents
+                    backgroundColor: '#ffffff', // White background for patents
+                    patentFriendly: true // Flag for patent-friendly styling
+                };
+            }
+        } else if (format === 'png') {
+            // For PNG, ensure high quality for patent documentation
+            return {
+                ...options,
+                scale: Math.max(options.scale || 2, 2), // Minimum 2x scale
+                quality: 1.0, // Maximum quality
+                backgroundColor: options.backgroundColor || '#ffffff',
+                patentFriendly: true // Flag for patent-friendly styling
+            };
+        }
+        
+        return options;
+    }
+
+    calculateAspectRatio(svgElement) {
+        const svgRect = svgElement.getBoundingClientRect();
+        let width = svgRect.width;
+        let height = svgRect.height;
+        
+        // Fallback to viewBox if getBoundingClientRect returns 0
+        if (width === 0 || height === 0) {
+            const viewBox = svgElement.getAttribute('viewBox');
+            if (viewBox) {
+                const [, , w, h] = viewBox.split(' ').map(Number);
+                width = w;
+                height = h;
+            } else {
+                width = parseInt(svgElement.getAttribute('width')) || 800;
+                height = parseInt(svgElement.getAttribute('height')) || 600;
+            }
+        }
+        
+        return width / height;
     }
 }
 
